@@ -101,7 +101,7 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 [[package]]
 name = "application"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "async-trait",
  "auth-gateway",
@@ -245,7 +245,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 [[package]]
 name = "auth-gateway"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "async-trait",
  "axum",
@@ -617,7 +617,7 @@ checksum = "c2459377285ad874054d797f3ccebf984978aa39129f6eafde5cdc8315b612f8"
 [[package]]
 name = "contracts"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "async-trait",
  "axum",
@@ -939,7 +939,7 @@ dependencies = [
 [[package]]
 name = "domain"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "async-trait",
  "sha2",
@@ -1465,7 +1465,7 @@ dependencies = [
 [[package]]
 name = "http-kit"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "axum",
  "prometheus-client",
@@ -1603,7 +1603,7 @@ dependencies = [
 [[package]]
 name = "iam"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "serde",
 ]
@@ -1767,7 +1767,7 @@ dependencies = [
 [[package]]
 name = "infrastructure"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "aes-gcm",
  "application",
@@ -1898,7 +1898,7 @@ dependencies = [
 [[package]]
 name = "lake-contract"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "application",
  "chrono",
@@ -2475,7 +2475,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 [[package]]
 name = "platform"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "async-trait",
  "chrono",
@@ -3036,7 +3036,7 @@ dependencies = [
 [[package]]
 name = "schedule-core"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -3291,7 +3291,7 @@ dependencies = [
 [[package]]
 name = "sigv4"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "chrono",
  "hmac",
@@ -3731,7 +3731,7 @@ dependencies = [
 [[package]]
 name = "testkit"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "application",
  "async-trait",
@@ -3752,7 +3752,7 @@ dependencies = [
 [[package]]
 name = "texts"
 version = "0.1.0"
-source = "git+https://github.com/government-data/core?rev=015d410591042187bd3f2874ddf7be818aae2779#015d410591042187bd3f2874ddf7be818aae2779"
+source = "git+https://github.com/government-data/core?rev=c686a64b183f98a8ced3cc23466b97fc49cb8a9c#c686a64b183f98a8ced3cc23466b97fc49cb8a9c"
 dependencies = [
  "serde_json",
  "tokio",
