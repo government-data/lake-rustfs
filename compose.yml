@@ -38,14 +38,17 @@
 #   through the gate, under the machine's name, and keeps no data or
 #   secret.
 #
-# The three run as the node agent's user (uid 10001) and read its files as
-# they are (QD_MACHINE_DIR: ca.crt, machine.pem).
+# The three run as uid 10001, module.yaml's secrets.uid, and read the node
+# agent's copy of the machine's certificate made for this module and owned
+# by that uid (QD_MACHINE_DIR: ca.crt, machine.pem; quality-sdk decision
+# 0013, ruling C1).
 #
 # Required environment (the module's .env):
 #   RUSTFS_ACCESS_KEY, RUSTFS_SECRET_KEY  the lake's root keys, used once by
 #                                         the installer
 #   QD_MACHINE_NAME     the lake machine's name, as in its certificate
-#   QD_MACHINE_DIR      the node agent's directory (ca.crt, machine.pem)
+#   QD_MACHINE_DIR      this module's copy of the machine's certificate
+#                       (ca.crt, machine.pem), owned by uid 10001
 #   QD_LAKE_CHECK_URL   the core's lake check, https://lakegate.<internal
 #                       domain>/api/internal/machines/lake/check (on the
 #                       master's 443, by its own name; core decision 0091)
