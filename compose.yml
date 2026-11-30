@@ -32,6 +32,9 @@
 #   machine may pass (QD_LAKE_CHECK_URL); with the core down nothing passes.
 #   Under `admin.<machine name>` (by SNI): the adapter, passed through as
 #   TCP and never terminated, so the adapter's own mTLS sees the caller.
+#   On the lake's networks alone, port 4318: RustFS's OTLP metrics push,
+#   passed to the machine's OTLP receiver (the observability module's
+#   Alloy) at host.docker.internal:4318 with the machine's certificate.
 # - `admin`, the lake admin adapter: lake-admin/1 to the core's server alone,
 #   with mTLS of the installation's CA both ways, reached only through the
 #   gate as `admin.<machine name>`; it publishes no port. It reaches RustFS
@@ -75,6 +78,7 @@
 #                       owned by uid 10001 (default: the volume rustfs-data,
 #                       for one drive)
 #   RUSTFS_BIND (0.0.0.0), RUSTFS_PORT (443)  the gate, the one port
+#   RUSTFS_METRICS (true)  RustFS's OTLP metrics push every 30 s
 #   RUSTFS_MTLS (0), RUSTFS_LOG_LEVEL (warn), LAKE_ADMIN_LOG (info),
 #   QD_GATE_CHECK_EVERY (30), QD_RUSTFS_TLS_CHECK_EVERY (30), and the
 #   object data cache's RUSTFS_OBJECT_DATA_CACHE_* (core decision 0028).
@@ -121,6 +125,15 @@ services:
       RUSTFS_TLS_RELOAD_ENABLE: "1"
       RUSTFS_TLS_RELOAD_INTERVAL: "30"
       RUSTFS_SERVER_MTLS_ENABLE: ${RUSTFS_MTLS:-0}
+      # Its metrics, which it serves on no endpoint: pushed over OTLP every
+      # 30 s to the gate under the machine's name (its alias on `lake`),
+      # which passes them to the machine's OTLP receiver. No traces, no logs.
+      RUSTFS_OBS_ENDPOINT: https://${QD_MACHINE_NAME:?set QD_MACHINE_NAME to the lake machine's name}:4318
+      RUSTFS_OBS_METRICS_EXPORT_ENABLED: ${RUSTFS_METRICS:-true}
+      RUSTFS_OBS_TRACES_EXPORT_ENABLED: "false"
+      RUSTFS_OBS_LOGS_EXPORT_ENABLED: "false"
+      RUSTFS_OBS_METER_INTERVAL: "30"
+      RUSTFS_OBS_TLS_CA_FILE: /run/qd-node/ca.crt
       QD_RUSTFS_TLS_SOURCE: /run/qd-node
       QD_RUSTFS_TLS_CHECK_EVERY: ${QD_RUSTFS_TLS_CHECK_EVERY:-30}
       # The console's sign-in with Quality Data: rustfs-drives.sh turns it on
@@ -166,8 +179,10 @@ services:
       # An upload takes what it takes.
       QD_GATE_READ_TIMEOUT: 0s
     # The master, as the host names it: the gate asks its lake check there.
-    # RustFS and the adapter call nothing on the master.
+    # RustFS and the adapter call nothing on the master. The host, on
+    # Docker's bridge: the machine's OTLP receiver.
     extra_hosts:
+      - "host.docker.internal:host-gateway"
       - "${QD_CORE_NAME:?set QD_CORE_NAME to the master's machine name}:${QD_CORE_ADDR:?set QD_CORE_ADDR to the master's address}"
       - "lakegate.${QD_CORE_NAME:?set QD_CORE_NAME to the master's machine name}:${QD_CORE_ADDR:?set QD_CORE_ADDR to the master's address}"
     tmpfs:

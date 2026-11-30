@@ -26,6 +26,15 @@
 #     (9001), for the paths under /rustfs/console. The console is reached
 #     as everything else: with a machine's certificate, the application
 #     VM's, whose Traefik people's browsers go through.
+#   - on its own entry point `otlp` (4318, not published), RustFS's OTLP
+#     metrics push (POST /v1/metrics) over TLS with the machine's
+#     certificate and no client certificate asked (RustFS presents none),
+#     passed to the machine's OTLP receiver at host.docker.internal:4318
+#     (QD_GATE_OTLP_UPSTREAM: the observability module's Alloy, on the
+#     host's address on Docker's bridge), over TLS verified under the
+#     machine's name, presenting the machine's certificate, which that
+#     receiver requires. With no receiver there, the push fails and nothing
+#     else does.
 # Traefik reads a certificate's file when it reads the configuration that
 # names it and watches that file alone, so when the agent renews
 # `machine.pem` (looked at every QD_GATE_CHECK_EVERY seconds) the file is
@@ -42,6 +51,7 @@ WAIT=${QD_GATE_WAIT:-300}
 UPSTREAM=${QD_GATE_UPSTREAM:-https://rustfs:9000}
 ADMIN=${QD_GATE_ADMIN_UPSTREAM:-admin:9020}
 CONSOLE=${QD_GATE_CONSOLE_UPSTREAM:-https://rustfs:9001}
+OTLP=${QD_GATE_OTLP_UPSTREAM:-https://host.docker.internal:4318}
 
 log() { echo "lake-gate: $*" >&2; }
 present() { [ -s "$SRC/ca.crt" ] && [ -s "$SRC/machine.pem" ]; }
@@ -78,6 +88,13 @@ http:
       tls: {}
       middlewares: [machine, ask]
       service: console
+    otlp:
+      entryPoints: [otlp]
+      # The Host rule picks the TLS options `otlp` for that name: by SNI.
+      rule: "Host(\`$QD_MACHINE_NAME\`) && Method(\`POST\`) && Path(\`/v1/metrics\`)"
+      tls:
+        options: otlp
+      service: otlp
   middlewares:
     machine:
       passTLSClientCert:
@@ -105,6 +122,11 @@ http:
         serversTransport: rustfs
         servers:
           - url: "$CONSOLE"
+    otlp:
+      loadBalancer:
+        serversTransport: rustfs
+        servers:
+          - url: "$OTLP"
   serversTransports:
     rustfs:
       serverName: "$QD_MACHINE_NAME"
@@ -119,6 +141,8 @@ tls:
       clientAuth:
         caFiles: [$SRC/ca.crt]
         clientAuthType: RequireAndVerifyClientCert
+    otlp:
+      minVersion: VersionTLS12
   stores:
     default:
       defaultCertificate:
@@ -157,4 +181,5 @@ write
 exec traefik --providers.file.directory="$DYN" --providers.file.watch=true \
   --entrypoints.lake.address=:9000 \
   --entrypoints.lake.transport.respondingTimeouts.readTimeout="${QD_GATE_READ_TIMEOUT:-0s}" \
+  --entrypoints.otlp.address=:4318 \
   --log.level="${QD_GATE_LOG_LEVEL:-ERROR}" "$@"
