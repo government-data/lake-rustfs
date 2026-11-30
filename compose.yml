@@ -58,12 +58,12 @@
 #                       QD_OIDC_HOST, since Docker's DNS does not read the
 #                       host's /etc/hosts
 #   QD_SECRETS_DIR      the role's secrets, owned by uid 10001:
-#                       rustfs-oidc-client-secret (module.yaml)
+#                       oidc-people-secret (module.yaml)
 # Optional:
 #   QD_OIDC_ISSUER, QD_OIDC_HOST  the core's OIDC provider and its host
 #                       (core 1.3.3 and later): with them RustFS's console
 #                       signs people in with Quality Data, through the client
-#                       `rustfs` and the secret above (compose/rustfs-drives.sh;
+#                       `lake-rustfs` and the secret above (compose/rustfs-drives.sh;
 #                       quality-sdk decision 0009, amendment of 2026-11-30);
 #                       without them only the root keys sign in
 #   LAKE_DRIVES (1)     how many drives; never changed once the lake holds
@@ -90,10 +90,11 @@ volumes:
   rustfs-data:
 
 # The role's secret, handed by the core to the lake's machines (quality-sdk
-# decision 0013, ruling 44): the console's OIDC client secret.
+# decision 0013, ruling 44): the console's OIDC client secret, the module's
+# people client's (quality-sdk decision 0009).
 secrets:
-  rustfs-oidc-client-secret:
-    file: ${QD_SECRETS_DIR:?set QD_SECRETS_DIR to the role's secrets}/rustfs-oidc-client-secret
+  oidc-people-secret:
+    file: ${QD_SECRETS_DIR:?set QD_SECRETS_DIR to the role's secrets}/oidc-people-secret
 
 services:
   rustfs:
@@ -123,17 +124,17 @@ services:
       # The console's sign-in with Quality Data: rustfs-drives.sh turns it on
       # with the issuer and the secret, and sets the URLs from the issuer.
       QD_OIDC_ISSUER: ${QD_OIDC_ISSUER:-}
-      QD_RUSTFS_OIDC_SECRET_FILE: /run/secrets/rustfs-oidc-client-secret
-      RUSTFS_IDENTITY_OPENID_CLIENT_ID: rustfs
+      QD_RUSTFS_OIDC_SECRET_FILE: /run/secrets/oidc-people-secret
+      RUSTFS_IDENTITY_OPENID_CLIENT_ID: lake-rustfs
       RUSTFS_IDENTITY_OPENID_SCOPES: openid,profile,email
       RUSTFS_IDENTITY_OPENID_REDIRECT_URI_DYNAMIC: "off"
       RUSTFS_IDENTITY_OPENID_DISPLAY_NAME: Quality Data
-      # The person's platform policy names; RustFS gives the policies of the
-      # same names.
-      RUSTFS_IDENTITY_OPENID_CLAIM_NAME: policy
+      # RustFS's own policies, by the actions the person holds (module.yaml's
+      # role claim).
+      RUSTFS_IDENTITY_OPENID_CLAIM_NAME: rustfs_policy
       RUSTFS_IDENTITY_OPENID_EMAIL_CLAIM: email
       RUSTFS_IDENTITY_OPENID_USERNAME_CLAIM: email
-    secrets: [rustfs-oidc-client-secret]
+    secrets: [oidc-people-secret]
     # The provider's host is the master's, which the lake reaches on 443.
     extra_hosts:
       - "${QD_OIDC_HOST:-qd-oidc.invalid}:${QD_CORE_ADDR:?set QD_CORE_ADDR to the master's address}"
