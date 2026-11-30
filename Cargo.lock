@@ -2133,7 +2133,7 @@ dependencies = [
 [[package]]
 name = "module-manifest"
 version = "0.1.0"
-source = "git+https://github.com/government-data/quality-sdk?rev=aedbd996a1e6e02d87a87c151b6f54ed12c5f8ef#aedbd996a1e6e02d87a87c151b6f54ed12c5f8ef"
+source = "git+https://github.com/government-data/quality-sdk?rev=d2d21290a28d87f6f3120d971724dcccda083f5b#d2d21290a28d87f6f3120d971724dcccda083f5b"
 dependencies = [
  "semver",
  "serde",

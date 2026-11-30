@@ -21,7 +21,7 @@ sigv4 = { git = "https://github.com/government-data/core", rev = "015d4105910421
 lake-contract = { git = "https://github.com/government-data/core", rev = "015d410591042187bd3f2874ddf7be818aae2779" }
 testkit = { git = "https://github.com/government-data/core", rev = "015d410591042187bd3f2874ddf7be818aae2779" }
 # The module's manifest model, to check module.yaml in tests.
-module-manifest = { git = "https://github.com/government-data/quality-sdk", rev = "aedbd996a1e6e02d87a87c151b6f54ed12c5f8ef" }
+module-manifest = { git = "https://github.com/government-data/quality-sdk", rev = "d2d21290a28d87f6f3120d971724dcccda083f5b" }
 
 # The same versions as the core's.
 axum = "0.8"

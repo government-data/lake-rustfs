@@ -1,6 +1,7 @@
 #!/bin/sh
-# RustFS's drives on one node (core decision 0091, point 3): the first
-# entrypoint of the service `rustfs` in compose.yml, before rustfs-tls.sh.
+# RustFS's drives on one node (core decision 0091, point 3), and its
+# console's sign-in: the first entrypoint of the service `rustfs` in
+# compose.yml, before rustfs-tls.sh.
 #
 # LAKE_DRIVES is how many drives the node has, each a disk of its own:
 #   1 (the default)  RustFS keeps its data in /data itself (RUSTFS_VOLUMES
@@ -42,5 +43,29 @@ else
 fi
 export RUSTFS_VOLUMES
 echo "rustfs-drives: $DRIVES drive(s), RUSTFS_VOLUMES=$RUSTFS_VOLUMES" >&2
+
+# The console's sign-in with Quality Data (quality-sdk decision 0009,
+# amendment of 2026-11-30): on with the core's issuer (QD_OIDC_ISSUER) and
+# the client's secret (QD_RUSTFS_OIDC_SECRET_FILE), the URLs made from the
+# issuer's origin (the issuer is <origin>/api), and off otherwise. RustFS
+# reads its settings from its environment only, so the secret goes there,
+# never to a log. Its provider unreachable, RustFS still starts
+# (tools/verify/rustfs_console_oidc.sh).
+ISSUER=${QD_OIDC_ISSUER:-}
+ISSUER=${ISSUER%/}
+SECRET_FILE=${QD_RUSTFS_OIDC_SECRET_FILE:-}
+if [ -n "$ISSUER" ] && [ -n "$SECRET_FILE" ] && [ -s "$SECRET_FILE" ]; then
+  ORIGIN=${ISSUER%/api}
+  RUSTFS_IDENTITY_OPENID_CLIENT_SECRET=$(cat "$SECRET_FILE")
+  export RUSTFS_IDENTITY_OPENID_CLIENT_SECRET
+  export RUSTFS_IDENTITY_OPENID_ENABLE=on
+  export RUSTFS_IDENTITY_OPENID_CONFIG_URL="$ISSUER/.well-known/openid-configuration"
+  export RUSTFS_IDENTITY_OPENID_REDIRECT_URI="$ORIGIN/rustfs/admin/v3/oidc/callback/default"
+  export RUSTFS_OUTBOUND_ALLOW_ORIGINS="$ORIGIN"
+  echo "rustfs-drives: the console signs people in at $ISSUER" >&2
+else
+  export RUSTFS_IDENTITY_OPENID_ENABLE=off
+  echo "rustfs-drives: no OIDC issuer or client secret: the console's sign-in with Quality Data is off" >&2
+fi
 
 exec /etc/qd/rustfs/tls.sh "$@"

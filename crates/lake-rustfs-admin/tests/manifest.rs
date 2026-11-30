@@ -34,7 +34,21 @@ fn it_provides_the_lake_with_lake_admin_1() {
 fn its_files_on_a_lake_machine_belong_to_uid_10001() {
     let m = manifest();
     assert_eq!(m.secrets.uid, 10001);
-    assert!(m.secrets.generate.is_empty());
+}
+
+#[test]
+fn the_console_s_client_secret_is_made_once_and_handed_to_each_lake_role() {
+    let m = manifest();
+    let made: Vec<_> = m.secrets.generate.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(made, ["rustfs-oidc-client-secret"]);
+    assert!(
+        !m.secrets.generate[0].critical,
+        "registered again, it is replaced"
+    );
+    for r in &m.topology.as_ref().unwrap().roles {
+        let names: Vec<_> = r.secrets.iter().map(|s| s.name()).collect();
+        assert_eq!(names, ["rustfs-oidc-client-secret"], "{}", r.name);
+    }
 }
 
 #[test]
