@@ -37,18 +37,39 @@ fn its_files_on_a_lake_machine_belong_to_uid_10001() {
 }
 
 #[test]
-fn the_console_s_client_secret_is_made_once_and_handed_to_each_lake_role() {
+fn the_console_is_routed_through_the_lake_machine_s_gate() {
     let m = manifest();
-    let made: Vec<_> = m.secrets.generate.iter().map(|s| s.name.as_str()).collect();
-    assert_eq!(made, ["rustfs-oidc-client-secret"]);
-    assert!(
-        !m.secrets.generate[0].critical,
-        "registered again, it is replaced"
+    let route = m.route.clone().unwrap();
+    assert_eq!(
+        (route.path.as_str(), route.service.as_str(), route.port),
+        ("/rustfs", "gate", 443)
     );
+    assert!(route.via_gate());
+    let role = module_manifest::gate_role(&route, m.topology.as_ref()).unwrap();
+    assert_eq!(role.name, "lake");
+    assert_eq!(m.auth, Some(module_manifest::Auth::Oidc));
+}
+
+#[test]
+fn whoever_may_use_the_console_sees_it_and_gets_rustfs_s_own_policies() {
+    let m = manifest();
+    let menu = m.menu.clone().unwrap();
+    assert_eq!(menu.requires.as_deref(), Some("lake-rustfs:UseConsole"));
+    assert_eq!(menu.paths(m.route.as_ref().unwrap()).en, "/rustfs/console/");
+    let people = m.oidc.as_ref().unwrap().people.as_ref().unwrap();
+    assert_eq!(
+        people.redirect_paths,
+        ["/rustfs/admin/v3/oidc/callback/default"]
+    );
+    let claim = people.role_claim.as_ref().unwrap();
+    assert_eq!(claim.name, "rustfs_policy");
+    assert_eq!(claim.values["readonly"], "lake-rustfs:UseConsole");
+    assert_eq!(claim.values["consoleAdmin"], "lake-rustfs:Administer");
     for r in &m.topology.as_ref().unwrap().roles {
         let names: Vec<_> = r.secrets.iter().map(|s| s.name()).collect();
-        assert_eq!(names, ["rustfs-oidc-client-secret"], "{}", r.name);
+        assert_eq!(names, ["oidc-people-secret"], "{}", r.name);
     }
+    assert!(m.secrets.generate.is_empty());
 }
 
 #[test]
