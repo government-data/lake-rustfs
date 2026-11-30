@@ -153,6 +153,10 @@ jobs:
           docker compose --project-name lake-rustfs --file compose.yml config --format json \
             | jq -e '.services.rustfs.extra_hosts | tostring | test("qd.example.test") and test("10.80.0.10")'
           docker compose --project-name lake-rustfs --file compose.yml config --format json \
+            | jq -e '.services.gate.extra_hosts | index("host.docker.internal=host-gateway") != null'
+          docker compose --project-name lake-rustfs --file compose.yml config --format json \
+            | jq -e '.services.rustfs.environment.RUSTFS_OBS_ENDPOINT == "https://lake-1:4318" and (.services.gate.ports | length == 1)'
+          docker compose --project-name lake-rustfs --file compose.yml config --format json \
             | jq -e '.secrets | to_entries | map(.value.file) | any(startswith("/opt/quality-data/lake-rustfs/secrets/"))'
           LAKE_DRIVES=4 LAKE_DATA=/srv/lake docker compose --project-name lake-rustfs --file compose.yml config --format json \
             | jq -e '.services.rustfs.volumes[0] | .type == "bind" and .source == "/srv/lake" and .target == "/data"'
