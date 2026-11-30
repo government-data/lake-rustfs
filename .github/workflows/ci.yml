@@ -141,12 +141,19 @@ jobs:
           QD_LAKE_CHECK_URL: https://lakegate.internal.example.test/api/internal/machines/lake/check
           QD_CORE_NAME: internal.example.test
           QD_CORE_ADDR: 10.80.0.10
+          QD_SECRETS_DIR: /opt/quality-data/lake-rustfs/secrets
+          QD_OIDC_ISSUER: https://qd.example.test/api
+          QD_OIDC_HOST: qd.example.test
         run: |
           docker compose --project-name lake-rustfs --file compose.yml config --quiet
           docker compose --project-name lake-rustfs --file compose.yml config --format json \
             | jq -e '.services.rustfs.volumes[0] | .type == "volume" and .source == "rustfs-data" and .target == "/data"'
           docker compose --project-name lake-rustfs --file compose.yml config --format json \
             | jq -e '.services.gate.extra_hosts | tostring | test("lakegate.internal.example.test") and test("10.80.0.10")'
+          docker compose --project-name lake-rustfs --file compose.yml config --format json \
+            | jq -e '.services.rustfs.extra_hosts | tostring | test("qd.example.test") and test("10.80.0.10")'
+          docker compose --project-name lake-rustfs --file compose.yml config --format json \
+            | jq -e '.secrets | to_entries | map(.value.file) | any(startswith("/opt/quality-data/lake-rustfs/secrets/"))'
           LAKE_DRIVES=4 LAKE_DATA=/srv/lake docker compose --project-name lake-rustfs --file compose.yml config --format json \
             | jq -e '.services.rustfs.volumes[0] | .type == "bind" and .source == "/srv/lake" and .target == "/data"'
       - name: The entrypoints parse
