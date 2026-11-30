@@ -31,6 +31,13 @@ fn it_provides_the_lake_with_lake_admin_1() {
 }
 
 #[test]
+fn its_files_on_a_lake_machine_belong_to_uid_10001() {
+    let m = manifest();
+    assert_eq!(m.secrets.uid, 10001);
+    assert!(m.secrets.generate.is_empty());
+}
+
+#[test]
 fn rustfs_data_is_critical() {
     let m = manifest();
     let critical = m.data.critical();

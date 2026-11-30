@@ -2,7 +2,7 @@
 # on RustFS. Its version is the module's one version source: a release tag is
 # `v` + this version, and tools/package.sh refuses any other.
 name: lake-rustfs
-version: 0.4.0
+version: 0.4.1
 
 # The capability `lake` and the protocols it promises. The properties are
 # what a consumer reads from the core, never assumes (core decision 0078,
@@ -27,6 +27,12 @@ provides:
 # The console's route, its sign-in and its menu entry stay in the core's
 # apps.yml for now: the console runs on the lake's machines behind the gate,
 # not beside the core's Traefik.
+
+# RustFS, its gate and the adapter run as uid 10001: on a lake machine the
+# node agent gives this module's copy of the machine's certificate to it
+# (quality-sdk decision 0013, ruling C1). The module generates no secret.
+secrets:
+  uid: 10001
 
 # The main lake and its replica each run RustFS, its gate and the adapter on
 # their own machines, with their own keys: each role is the machine role a
