@@ -37,6 +37,8 @@ pub struct Rustfs {
     http: Http,
     scheme: &'static str,
     port: u16,
+    /// Its own admin user, when it was given the lake's root keys.
+    pub(crate) own: Option<Arc<crate::own_admin::OwnAdmin>>,
 }
 
 impl Rustfs {
@@ -49,7 +51,15 @@ impl Rustfs {
             http: Http::Certs(certs),
             scheme: "https",
             port: GATE_PORT,
+            own: None,
         }
+    }
+
+    /// Making and keeping its own admin user from the lake's `root` keys
+    /// (quality-sdk decision 0019, Open 1).
+    pub fn with_root(mut self, root: Credentials) -> Self {
+        self.own = Some(Arc::new(crate::own_admin::OwnAdmin::new(root)));
+        self
     }
 
     /// With `http` as it is, another lake's node reached over `scheme` on

@@ -2,9 +2,11 @@
 //! `GET /health`, `PUT /warehouses/{name}`, its replication (`PUT`, and
 //! `GET` with what waits and what failed), `POST
 //! /policies/session`, `PUT /credentials/{query-engine,sts-issuer}` and the error
-//! shape. The keys an operation needs come in its headers
-//! (`contracts::lake_admin::headers`), held for that call alone and never
-//! logged. The other operations (the managed policies, the other kinds of
+//! shape, and a module's stores (`PUT /stores/{bucket}`, `PUT
+//! /credentials/store`, quality-sdk decision 0019). The lake's admin keys
+//! come in their header (`contracts::lake_admin::headers`), held for that
+//! call alone, or are the adapter's own admin user's when the header did
+//! not come; none is logged. The other operations (the managed policies, the other kinds of
 //! credentials and the pools) answer `404 unknown` until their steps.
 
 use std::sync::Arc;
@@ -24,7 +26,7 @@ use contracts::LakeGrant;
 
 use crate::rustfs::Rustfs;
 use crate::tls::Peer;
-use crate::{credentials, health, policy, replication, warehouse};
+use crate::{credentials, health, policy, replication, store, warehouse};
 
 /// The only role whose certificate is answered: the core server's (0066).
 pub const CALLER_ROLE: &str = "app";
@@ -47,8 +49,16 @@ pub fn router(lake: Arc<Rustfs>) -> Router {
         )
         .route(&wire::paths::session_policy(), post(session_policy))
         .route(
+            &wire::paths::store_credentials(),
+            put(ensure_store_user).fallback(unserved),
+        )
+        .route(
             &format!("{}/credentials/{{kind}}", wire::BASE),
             put(ensure_credentials).fallback(unserved),
+        )
+        .route(
+            &wire::paths::store("{bucket}"),
+            put(ensure_store).fallback(unserved),
         )
         .fallback(unserved)
         .layer(middleware::from_fn(caller_check))
@@ -79,6 +89,22 @@ fn needed(map: &HeaderMap, header: &str, what: &str) -> Result<Credentials, Erro
     keys(map, header, what)?.ok_or_else(missing)
 }
 
+/// The lake's admin keys: those in their header if it came, else the
+/// adapter's own admin user's (made on first use), else `400`.
+async fn admin(lake: &Rustfs, map: &HeaderMap, what: &str) -> Result<Credentials, Error> {
+    if let Some(keys) = keys(map, headers::ADMIN_KEYS, what)? {
+        return Ok(keys);
+    }
+    let Some(own) = &lake.own else {
+        let message = format!("{what}: no {}", headers::ADMIN_KEYS);
+        return Err(Error::new(ErrorCode::Invalid, message));
+    };
+    own.ensured(lake).await.map_err(|failed| {
+        let message = format!("{what}: own admin user: {}: {}", failed.step, failed.detail);
+        Error::new(ErrorCode::Lake, message)
+    })
+}
+
 /// A warehouse's name as a bucket's: 3 to 63 of `a-z`, `0-9`, `-`, `.`.
 fn checked(name: &str, what: &str) -> Result<(), Error> {
     let fits = (3..=63).contains(&name.len())
@@ -105,7 +131,12 @@ async fn lake_health(
     State(lake): State<Arc<Rustfs>>,
     map: HeaderMap,
 ) -> Result<Json<wire::Health>, Error> {
-    let keys = keys(&map, headers::ADMIN_KEYS, "GET health")?;
+    let what = "GET health";
+    let keys = match keys(&map, headers::ADMIN_KEYS, what)? {
+        Some(keys) => Some(keys),
+        None if lake.own.is_some() => admin(&lake, &map, what).await.ok(),
+        None => None,
+    };
     health::health(&lake, keys.as_ref()).await.map(Json)
 }
 
@@ -119,7 +150,7 @@ async fn ensure_warehouse(
     let what = format!("PUT warehouses/{name}");
     checked(&name, &what)?;
     let _: wire::RetentionRules = body(&bytes, &what)?;
-    let keys = needed(&map, headers::ADMIN_KEYS, &what)?;
+    let keys = admin(&lake, &map, &what).await?;
     let outcome = warehouse::ensure(&lake, &name, &keys).await;
     let status = match outcome {
         wire::WarehouseOutcome::Made => StatusCode::CREATED,
@@ -138,7 +169,7 @@ async fn replicate(
     let what = format!("PUT warehouses/{name}/replication");
     checked(&name, &what)?;
     let target: wire::ReplicaTarget = body(&bytes, &what)?;
-    let source = needed(&map, headers::ADMIN_KEYS, &what)?;
+    let source = admin(&lake, &map, &what).await?;
     let replica = needed(&map, headers::REPLICA_KEYS, &what)?;
     let outcome = replication::configure(&lake, &name, &target, &source, &replica).await;
     let unknown = || Error::new(ErrorCode::Unknown, format!("{what}: no such warehouse"));
@@ -153,7 +184,7 @@ async fn replication(
 ) -> Result<Json<wire::ReplicationSync>, Error> {
     let what = format!("GET warehouses/{name}/replication");
     checked(&name, &what)?;
-    let keys = needed(&map, headers::ADMIN_KEYS, &what)?;
+    let keys = admin(&lake, &map, &what).await?;
     let sync = replication::sync(&lake, &name, &keys).await;
     let lake_error = |e: String| Error::new(ErrorCode::Lake, format!("{what}: {e}"));
     let unknown = || Error::new(ErrorCode::Unknown, format!("{what}: no such warehouse"));
@@ -190,12 +221,12 @@ async fn ensure_credentials(
         return Err(Error::new(ErrorCode::Unknown, message));
     };
     let request: CredentialsRequest = body(&bytes, &what)?;
-    let admin = match keys(&map, headers::ADMIN_KEYS, &what)? {
-        Some(admin) => admin,
-        None => request.with.clone().ok_or_else(|| {
-            let message = format!("{what}: no {} and no `with`", headers::ADMIN_KEYS);
-            Error::new(ErrorCode::Invalid, message)
-        })?,
+    let admin = match (
+        keys(&map, headers::ADMIN_KEYS, &what)?,
+        request.with.clone(),
+    ) {
+        (Some(admin), _) | (None, Some(admin)) => admin,
+        (None, None) => admin(&lake, &map, &what).await?,
     };
     let given = request.held.ok_or_else(|| {
         let message = format!("{what}: its keys are given, and `held` did not come");
@@ -210,6 +241,59 @@ async fn ensure_credentials(
         Error::new(ErrorCode::Lake, message)
     })?;
     Ok(Json(given))
+}
+
+/// A module's store made unless it is there: `201` made, else `200`.
+async fn ensure_store(
+    State(lake): State<Arc<Rustfs>>,
+    Path(bucket): Path<String>,
+    map: HeaderMap,
+    bytes: Bytes,
+) -> Result<Response, Error> {
+    let what = format!("PUT stores/{bucket}");
+    store_checked(&bucket, &what)?;
+    let _: wire::StoreRules = body(&bytes, &what)?;
+    let keys = admin(&lake, &map, &what).await?;
+    let outcome = store::ensure(&lake, &bucket, &keys).await;
+    let status = match outcome {
+        wire::StoreOutcome::Made => StatusCode::CREATED,
+        _ => StatusCode::OK,
+    };
+    Ok((status, Json(outcome)).into_response())
+}
+
+/// A store's user made with the keys given, or set again to them, and
+/// those keys answered. No body is logged.
+async fn ensure_store_user(
+    State(lake): State<Arc<Rustfs>>,
+    map: HeaderMap,
+    bytes: Bytes,
+) -> Result<Json<Credentials>, Error> {
+    let what = "PUT credentials/store".to_string();
+    let request: wire::StoreCredentialsRequest = body(&bytes, &what)?;
+    let what = format!("{what} of {}", request.bucket);
+    store_checked(&request.bucket, &what)?;
+    let admin = admin(&lake, &map, &what).await?;
+    if let Some(why) = credentials::refused(&request.held, &admin) {
+        return Err(Error::new(ErrorCode::Invalid, format!("{what}: {why}")));
+    }
+    let made = store::ensure_user(&lake, &request.bucket, &admin, &request.held).await;
+    made.map_err(|failed| {
+        let message = format!("{what}: {}: {}", failed.step, failed.detail);
+        Error::new(ErrorCode::Lake, message)
+    })?;
+    Ok(Json(request.held))
+}
+
+fn store_checked(bucket: &str, what: &str) -> Result<(), Error> {
+    if store::is_store(bucket) {
+        Ok(())
+    } else {
+        Err(Error::new(
+            ErrorCode::Invalid,
+            format!("{what}: not a store's bucket"),
+        ))
+    }
 }
 
 async fn unserved(method: Method, request: Request<Body>) -> Error {

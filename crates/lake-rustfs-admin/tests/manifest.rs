@@ -72,3 +72,14 @@ fn the_adapter_is_on_the_machines_one_port() {
     let props = &m.provides.capabilities[0].properties;
     assert_eq!(props["lake-admin-port"], 443);
 }
+
+#[test]
+fn it_serves_stores_and_keeps_its_own_admin_user() {
+    let m = manifest();
+    let props = &m.provides.capabilities[0].properties;
+    assert_eq!(
+        props[contracts::lake_admin::properties::STORES],
+        "supported"
+    );
+    assert_eq!(props[contracts::lake_admin::properties::ADMIN_USER], "own");
+}

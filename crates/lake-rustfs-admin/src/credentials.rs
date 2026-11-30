@@ -100,10 +100,21 @@ pub async fn ensure(
     admin: &Credentials,
     given: &Credentials,
 ) -> Result<(), Failed> {
+    ensure_with(lake, user_kind.policy_name, user_kind.policy, admin, given).await
+}
+
+/// [`ensure`] with a canned policy named `policy_name` of text `text`.
+pub async fn ensure_with(
+    lake: &Rustfs,
+    policy_name: &str,
+    text: &str,
+    admin: &Credentials,
+    given: &Credentials,
+) -> Result<(), Failed> {
     let base = lake.base(&lake.source);
-    let name = [("name", user_kind.policy_name)];
+    let name = [("name", policy_name)];
     let mut policy = call(&base, "PUT", admin_path("add-canned-policy"), &name);
-    policy.body = user_kind.policy.as_bytes().to_vec();
+    policy.body = text.as_bytes().to_vec();
     passed(STEP_POLICY, lake.send(admin, policy).await)?;
 
     let user_query = [("accessKey", given.access_key.as_str())];
@@ -113,7 +124,7 @@ pub async fn ensure(
     passed(STEP_USER, lake.send(admin, user).await)?;
 
     let attach_query = [
-        ("policyName", user_kind.policy_name),
+        ("policyName", policy_name),
         ("userOrGroup", given.access_key.as_str()),
         ("isGroup", "false"),
     ];
