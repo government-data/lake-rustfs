@@ -11,6 +11,10 @@
 //!   (required);
 //! - `QD_LAKE_ADMIN_LAKE_URL`: its RustFS, through the gate
 //!   (`https://<QD_MACHINE_NAME>:9000`);
+//! - `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`: the lake's root keys; given,
+//!   the adapter makes and keeps its own admin user from them
+//!   (quality-sdk decision 0019, Open 1) and signs with it every call that
+//!   brings no admin keys; not given, each call must bring them;
 //! - `RUST_LOG`: the level (`info`). Lines are JSON; none holds a key, a
 //!   secret, a policy or a body.
 //!
@@ -43,7 +47,12 @@ async fn main() -> std::process::ExitCode {
     };
     let source = std::env::var("QD_LAKE_ADMIN_LAKE_URL")
         .unwrap_or_else(|_| format!("https://{node}:{}", lake_rustfs_admin::rustfs::GATE_PORT));
-    let lake = Arc::new(Rustfs::new(&source, &node, certs.clone()));
+    let mut lake = Rustfs::new(&source, &node, certs.clone());
+    if let Some(root) = root_keys() {
+        lake = lake.with_root(root);
+        tracing::info!("given the lake's root keys: the adapter keeps its own admin user");
+    }
+    let lake = Arc::new(lake);
     let tcp = match tokio::net::TcpListener::bind(&addr).await {
         Ok(tcp) => tcp,
         Err(e) => {
@@ -59,6 +68,15 @@ async fn main() -> std::process::ExitCode {
             std::process::ExitCode::FAILURE
         }
     }
+}
+
+/// The lake's root keys, when both are set and not empty.
+fn root_keys() -> Option<contracts::lake_admin::Credentials> {
+    let var = |name| std::env::var(name).ok().filter(|v: &String| !v.is_empty());
+    Some(contracts::lake_admin::Credentials {
+        access_key: var("RUSTFS_ACCESS_KEY")?,
+        secret_key: var("RUSTFS_SECRET_KEY")?,
+    })
 }
 
 /// `SIGTERM` (a container stopped) or `SIGINT`.

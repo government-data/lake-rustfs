@@ -81,10 +81,15 @@ pub fn versioning_xml() -> String {
 
 /// The source's noncurrent versions expire.
 pub fn lifecycle_xml() -> String {
+    lifecycle_days_xml(SOURCE_NONCURRENT_DAYS)
+}
+
+/// Noncurrent versions expire after `days`.
+pub fn lifecycle_days_xml(days: u32) -> String {
     format!(
         "<LifecycleConfiguration xmlns=\"{S3_XMLNS}\"><Rule><ID>{LIFECYCLE_ID}</ID>\
          <Filter><Prefix></Prefix></Filter><Status>Enabled</Status><NoncurrentVersionExpiration>\
-         <NoncurrentDays>{SOURCE_NONCURRENT_DAYS}</NoncurrentDays></NoncurrentVersionExpiration>\
+         <NoncurrentDays>{days}</NoncurrentDays></NoncurrentVersionExpiration>\
          </Rule></LifecycleConfiguration>"
     )
 }
@@ -120,7 +125,7 @@ fn xml_escape(s: &str) -> String {
 }
 
 /// A `PUT` of a bucket's configuration `sub` (`?versioning`, …) with `body`.
-fn put_xml<'a>(base: &'a str, bucket: &str, sub: &'a str, body: String) -> Call<'a> {
+pub(crate) fn put_xml<'a>(base: &'a str, bucket: &str, sub: &'a str, body: String) -> Call<'a> {
     let mut c = call(base, "PUT", bucket.to_string(), &[(sub, "")]);
     c.body = body.into_bytes();
     c

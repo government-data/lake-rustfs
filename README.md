@@ -10,7 +10,8 @@ it.
 - `crates/lake-rustfs-admin/`: the lake admin adapter. It serves
   `lake-admin/1` (a lake's health, its warehouses and their replication)
   to the core's server alone, with mTLS of the installation's CA both
-  ways, and keeps no data or secret of its own.
+  ways, and keeps no data of its own; from the lake's root keys it keeps its
+  own admin user (quality-sdk decision 0019).
 - `Dockerfile`: the adapter's image (distroless, non-root, port 9020).
 - `module.yaml`: the module's manifest for quality-sdk, and its one version
   source.

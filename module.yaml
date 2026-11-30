@@ -2,7 +2,7 @@
 # on RustFS. Its version is the module's one version source: a release tag is
 # `v` + this version, and tools/package.sh refuses any other.
 name: lake-rustfs
-version: 0.6.0
+version: 0.7.0
 
 # The capability `lake` and the protocols it promises. The properties are
 # what a consumer reads from the core, never assumes (core decision 0078,
@@ -23,6 +23,11 @@ provides:
         # The machine's one port: S3 and the catalog under its name, the
         # admin adapter under admin.<its name> (decision 0091, ruling 72).
         lake-admin-port: 443
+        # A module's stores (PUT /stores/{bucket}, PUT /credentials/store)
+        # and the adapter's own admin user made from the root keys, so the
+        # core sends no admin keys (quality-sdk decision 0019).
+        stores: supported
+        admin-user: own
 
 # The console, under /rustfs on the app domain: the core's Traefik reaches
 # it through the gate of the `lake` role's machine (the first role that
