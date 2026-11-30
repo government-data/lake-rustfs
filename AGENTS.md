@@ -33,8 +33,10 @@ decision 0002): the lake on RustFS. It provides the capability `lake`
 
 ## Rules
 
-- **The adapter keeps no data and no secret.** The keys it needs travel in
-  each request's headers and are never logged, by either side. Logs carry
+- **The adapter keeps no data.** From the lake's root keys (its
+  environment) it derives and keeps its own admin user (quality-sdk
+  decision 0019); keys a request brings travel in its headers. No key is
+  logged, by either side. Logs carry
   the operation, the warehouse or pool, the status and the code.
 - **It answers the core's server alone**, by the role of its certificate.
 - **No personal data** in logs, test fixtures, examples or documentation.

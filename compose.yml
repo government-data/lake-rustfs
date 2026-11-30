@@ -35,8 +35,9 @@
 # - `admin`, the lake admin adapter: lake-admin/1 to the core's server alone,
 #   with mTLS of the installation's CA both ways, reached only through the
 #   gate as `admin.<machine name>`; it publishes no port. It reaches RustFS
-#   through the gate, under the machine's name, and keeps no data or
-#   secret.
+#   through the gate, under the machine's name, and keeps no data; from the
+#   root keys it makes its own admin user and signs with it every call
+#   that brings no admin keys.
 #
 # The three run as uid 10001, module.yaml's secrets.uid, and read the node
 # agent's copy of the machine's certificate made for this module and owned
@@ -44,8 +45,9 @@
 # 0013, ruling C1).
 #
 # Required environment (the module's .env):
-#   RUSTFS_ACCESS_KEY, RUSTFS_SECRET_KEY  the lake's root keys, used once by
-#                                         the installer
+#   RUSTFS_ACCESS_KEY, RUSTFS_SECRET_KEY  the lake's root keys: RustFS's, and
+#                                         the adapter's to make its own admin
+#                                         user (quality-sdk decision 0019)
 #   QD_MACHINE_NAME     the lake machine's name, as in its certificate
 #   QD_MACHINE_DIR      this module's copy of the machine's certificate
 #                       (ca.crt, machine.pem), owned by uid 10001
@@ -185,8 +187,8 @@ services:
       rustfs:
         condition: service_healthy
 
-  # The lake admin adapter. It keeps no data or secret: its only files are
-  # the node agent's, read-only.
+  # The lake admin adapter. It keeps no data: its only files are the node
+  # agent's, read-only; its admin user's keys are derived from the root keys.
   admin:
     image: ${IMAGE_ADMIN:?set IMAGE_ADMIN to the adapter's image by digest}
     restart: unless-stopped
@@ -199,6 +201,10 @@ services:
       QD_LAKE_ADMIN_ADDR: 0.0.0.0:9020
       QD_LAKE_ADMIN_TLS_DIR: /run/qd-node
       QD_MACHINE_NAME: ${QD_MACHINE_NAME:?set QD_MACHINE_NAME to the lake machine's name}
+      # The lake's root keys: the adapter makes and keeps its own admin user
+      # from them (quality-sdk decision 0019), so the core sends none.
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?set RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?set RUSTFS_SECRET_KEY}
       RUST_LOG: ${LAKE_ADMIN_LOG:-info}
     volumes:
       - ${QD_MACHINE_DIR:?set QD_MACHINE_DIR to the node agent's directory}:/run/qd-node:ro
