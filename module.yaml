@@ -2,7 +2,7 @@
 # on RustFS. Its version is the module's one version source: a release tag is
 # `v` + this version, and tools/package.sh refuses any other.
 name: lake-rustfs
-version: 0.4.1
+version: 0.5.0
 
 # The capability `lake` and the protocols it promises. The properties are
 # what a consumer reads from the core, never assumes (core decision 0078,
@@ -24,15 +24,24 @@ provides:
         # admin adapter under admin.<its name> (decision 0091, ruling 72).
         lake-admin-port: 443
 
-# The console's route, its sign-in and its menu entry stay in the core's
-# apps.yml for now: the console runs on the lake's machines behind the gate,
-# not beside the core's Traefik.
+# The console's route and its menu entry stay in the core's apps.yml for
+# now: the console runs on the lake's machines behind the gate, not beside
+# the core's Traefik. People sign in to it with Quality Data through the
+# client `rustfs` a person registers on the master (quality-sdk decision
+# 0009, amendment of 2026-11-30, interim); its secret is
+# `rustfs-oidc-client-secret` below.
 
 # RustFS, its gate and the adapter run as uid 10001: on a lake machine the
 # node agent gives this module's copy of the machine's certificate to it
-# (quality-sdk decision 0013, ruling C1). The module generates no secret.
+# (quality-sdk decision 0013, ruling C1), and its role secrets. The agent
+# makes `rustfs-oidc-client-secret` on the master, once; the person who
+# registers the client `rustfs` writes the secret the core printed over it.
+# It is not a key of the lake's data: registered again, it is replaced.
 secrets:
   uid: 10001
+  generate:
+    - name: rustfs-oidc-client-secret
+      critical: false
 
 # The main lake and its replica each run RustFS, its gate and the adapter on
 # their own machines, with their own keys: each role is the machine role a
@@ -45,9 +54,11 @@ topology:
     - name: lake
       services: [rustfs, gate, admin]
       strategy: all
+      secrets: [rustfs-oidc-client-secret]
     - name: lake-replica
       services: [rustfs, gate, admin]
       strategy: all
+      secrets: [rustfs-oidc-client-secret]
 
 health:
   services: [rustfs, gate, admin]

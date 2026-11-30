@@ -54,9 +54,18 @@
 #                       master's 443, by its own name; core decision 0091)
 #   QD_CORE_NAME        the master's machine name (the internal domain)
 #   QD_CORE_ADDR        the master's address: the gate resolves QD_CORE_NAME
-#                       and lakegate.QD_CORE_NAME to it, since Docker's DNS
-#                       does not read the host's /etc/hosts
+#                       and lakegate.QD_CORE_NAME to it, and RustFS
+#                       QD_OIDC_HOST, since Docker's DNS does not read the
+#                       host's /etc/hosts
+#   QD_SECRETS_DIR      the role's secrets, owned by uid 10001:
+#                       rustfs-oidc-client-secret (module.yaml)
 # Optional:
+#   QD_OIDC_ISSUER, QD_OIDC_HOST  the core's OIDC provider and its host
+#                       (core 1.3.3 and later): with them RustFS's console
+#                       signs people in with Quality Data, through the client
+#                       `rustfs` and the secret above (compose/rustfs-drives.sh;
+#                       quality-sdk decision 0009, amendment of 2026-11-30);
+#                       without them only the root keys sign in
 #   LAKE_DRIVES (1)     how many drives; never changed once the lake holds
 #                       data
 #   LAKE_DATA           with LAKE_DRIVES 2 or more: the host directory where
@@ -73,11 +82,18 @@ networks:
   # RustFS, its gate and its adapter alone.
   lake:
     internal: true
-  # The gate's published port, and its way out to the core's check.
+  # The gate's published port, and its way out to the core's check; RustFS's
+  # way out to the core's OIDC provider.
   edge: {}
 
 volumes:
   rustfs-data:
+
+# The role's secret, handed by the core to the lake's machines (quality-sdk
+# decision 0013, ruling 44): the console's OIDC client secret.
+secrets:
+  rustfs-oidc-client-secret:
+    file: ${QD_SECRETS_DIR:?set QD_SECRETS_DIR to the role's secrets}/rustfs-oidc-client-secret
 
 services:
   rustfs:
@@ -104,6 +120,23 @@ services:
       RUSTFS_SERVER_MTLS_ENABLE: ${RUSTFS_MTLS:-0}
       QD_RUSTFS_TLS_SOURCE: /run/qd-node
       QD_RUSTFS_TLS_CHECK_EVERY: ${QD_RUSTFS_TLS_CHECK_EVERY:-30}
+      # The console's sign-in with Quality Data: rustfs-drives.sh turns it on
+      # with the issuer and the secret, and sets the URLs from the issuer.
+      QD_OIDC_ISSUER: ${QD_OIDC_ISSUER:-}
+      QD_RUSTFS_OIDC_SECRET_FILE: /run/secrets/rustfs-oidc-client-secret
+      RUSTFS_IDENTITY_OPENID_CLIENT_ID: rustfs
+      RUSTFS_IDENTITY_OPENID_SCOPES: openid,profile,email
+      RUSTFS_IDENTITY_OPENID_REDIRECT_URI_DYNAMIC: "off"
+      RUSTFS_IDENTITY_OPENID_DISPLAY_NAME: Quality Data
+      # The person's platform policy names; RustFS gives the policies of the
+      # same names.
+      RUSTFS_IDENTITY_OPENID_CLAIM_NAME: policy
+      RUSTFS_IDENTITY_OPENID_EMAIL_CLAIM: email
+      RUSTFS_IDENTITY_OPENID_USERNAME_CLAIM: email
+    secrets: [rustfs-oidc-client-secret]
+    # The provider's host is the master's, which the lake reaches on 443.
+    extra_hosts:
+      - "${QD_OIDC_HOST:-qd-oidc.invalid}:${QD_CORE_ADDR:?set QD_CORE_ADDR to the master's address}"
     tmpfs:
       - /run/rustfs-tls:uid=10001,gid=10001,mode=0700
     volumes:
@@ -111,7 +144,7 @@ services:
       - ./compose/rustfs-drives.sh:/etc/qd/rustfs/drives.sh:ro
       - ./compose/rustfs-tls.sh:/etc/qd/rustfs/tls.sh:ro
       - ${QD_MACHINE_DIR:?set QD_MACHINE_DIR to the node agent's directory}:/run/qd-node:ro
-    networks: [lake]
+    networks: [lake, edge]
     healthcheck:
       test: ["CMD-SHELL", "nc -z 127.0.0.1 9000"]
       interval: 10s
